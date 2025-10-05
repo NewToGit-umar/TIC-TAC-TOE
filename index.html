@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tic Tac Toe - Smart AI</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(to right, #f8f9fa, #e9ecef);
+      text-align: center;
+      padding: 30px;
+    }
+    .container {
+      max-width: 400px;
+      margin: auto;
+      background: #fff;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      animation: fadeIn 0.6s ease-in;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    h1 {
+      margin-bottom: 20px;
+      color: #343a40;
+    }
+    .mode-selector {
+      margin-bottom: 15px;
+    }
+    .mode-selector button {
+      margin: 0 5px;
+      padding: 10px 15px;
+      font-size: 16px;
+      border: none;
+      border-radius: 6px;
+      background: #007bff;
+      color: white;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+    .mode-selector button:hover {
+      background: #0056b3;
+    }
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 100px);
+      grid-gap: 8px;
+      justify-content: center;
+      margin-bottom: 15px;
+    }
+    .cell {
+      width: 100px;
+      height: 100px;
+      background: #f1f3f5;
+      font-size: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      border-radius: 10px;
+      transition: background 0.3s, transform 0.2s;
+    }
+    .cell:hover {
+      background: #dee2e6;
+      transform: scale(1.05);
+    }
+    .status {
+      margin-bottom: 10px;
+      font-weight: bold;
+      font-size: 18px;
+      color: #495057;
+    }
+    .expression {
+      font-size: 48px;
+      margin-top: 10px;
+      transition: opacity 0.5s ease;
+    }
+    button.restart {
+      padding: 10px 20px;
+      font-size: 16px;
+      border: none;
+      border-radius: 6px;
+      background: #28a745;
+      color: white;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+    button.restart:hover {
+      background: #218838;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Tic Tac Toe</h1>
+    <div class="mode-selector">
+      <button onclick="setMode('friend')">2 Player</button>
+      <button onclick="setMode('ai')">Play with AI</button>
+    </div>
+    <div id="board" class="board"></div>
+    <p id="status" class="status">Choose a mode to start</p>
+    <div id="expression" class="expression"></div>
+    <button class="restart" onclick="resetGame()">Restart</button>
+  </div>
+
+  <script>
+    const board = document.getElementById("board");
+    const status = document.getElementById("status");
+    const expression = document.getElementById("expression");
+    let currentPlayer = "X";
+    let cells = Array(9).fill("");
+    let gameOver = false;
+    let mode = "";
+
+    function setMode(selectedMode) {
+      mode = selectedMode;
+      resetGame();
+    }
+
+    function createBoard() {
+      board.innerHTML = "";
+      cells.forEach((val, index) => {
+        const cell = document.createElement("div");
+        cell.classList.add("cell");
+        cell.dataset.index = index;
+        cell.innerText = val;
+        cell.addEventListener("click", handleClick);
+        board.appendChild(cell);
+      });
+    }
+
+    function handleClick(e) {
+      const index = e.target.dataset.index;
+      if (cells[index] !== "" || gameOver || !mode) return;
+
+      makeMove(index, currentPlayer);
+
+      if (checkWin(cells, currentPlayer)) {
+        status.innerText = `Player ${currentPlayer} Wins!`;
+        showExpression(currentPlayer === "X" ? "😄" : "😢");
+        gameOver = true;
+        return;
+      } else if (!cells.includes("")) {
+        status.innerText = "It's a Draw!";
+        showExpression("😐");
+        gameOver = true;
+        return;
+      }
+
+      currentPlayer = currentPlayer === "X" ? "O" : "X";
+      status.innerText = `Player ${currentPlayer}'s Turn`;
+
+      if (mode === "ai" && currentPlayer === "O" && !gameOver) {
+        setTimeout(aiMove, 400);
+      }
+    }
+
+    function makeMove(index, player) {
+      cells[index] = player;
+      board.children[index].innerText = player;
+    }
+
+    function aiMove() {
+      let index = findBestMove();
+      makeMove(index, "O");
+
+      if (checkWin(cells, "O")) {
+        status.innerText = "AI (Player O) Wins!";
+        showExpression("😄");
+        gameOver = true;
+      } else if (!cells.includes("")) {
+        status.innerText = "It's a Draw!";
+        showExpression("😐");
+        gameOver = true;
+      } else {
+        currentPlayer = "X";
+        status.innerText = "Player X's Turn";
+      }
+    }
+
+    function findBestMove() {
+      let bestScore = -Infinity;
+      let move;
+
+      for (let i = 0; i < 9; i++) {
+        if (cells[i] === "") {
+          cells[i] = "O";
+          let score = minimax(cells, 0, false);
+          cells[i] = "";
+          if (score > bestScore) {
+            bestScore = score;
+            move = i;
+          }
+        }
+      }
+      return move;
+    }
+
+    function minimax(boardState, depth, isMaximizing) {
+      const winner = evaluateWinner(boardState);
+      if (winner !== null) {
+        const scores = { X: -10, O: 10, draw: 0 };
+        return scores[winner];
+      }
+
+      if (isMaximizing) {
+        let bestScore = -Infinity;
+        for (let i = 0; i < 9; i++) {
+          if (boardState[i] === "") {
+            boardState[i] = "O";
+            let score = minimax(boardState, depth + 1, false);
+            boardState[i] = "";
+            bestScore = Math.max(score, bestScore);
+          }
+        }
+        return bestScore;
+      } else {
+        let bestScore = Infinity;
+        for (let i = 0; i < 9; i++) {
+          if (boardState[i] === "") {
+            boardState[i] = "X";
+            let score = minimax(boardState, depth + 1, true);
+            boardState[i] = "";
+            bestScore = Math.min(score, bestScore);
+          }
+        }
+        return bestScore;
+      }
+    }
+
+    function evaluateWinner(boardState) {
+      const combos = [
+        [0,1,2],[3,4,5],[6,7,8],
+        [0,3,6],[1,4,7],[2,5,8],
+        [0,4,8],[2,4,6]
+      ];
+      for (let combo of combos) {
+        const [a, b, c] = combo;
+        if (boardState[a] && boardState[a] === boardState[b] && boardState[a] === boardState[c]) {
+          return boardState[a];
+        }
+      }
+      return boardState.includes("") ? null : "draw";
+    }
+
+    function checkWin(boardState, player) {
+      const combos = [
+        [0,1,2],[3,4,5],[6,7,8],
+        [0,3,6],[1,4,7],[2,5,8],
+        [0,4,8],[2,4,6]
+      ];
+      return combos.some(combo =>
+        combo.every(index => boardState[index] === player)
+      );
+    }
+
+    function showExpression(emoji) {
+      expression.innerText = emoji;
+      expression.style.opacity = 1;
+    }
+
+    function resetGame() {
+      cells = Array(9).fill("");
+      currentPlayer = "X";
+      gameOver = false;
+      createBoard();
+      if (mode) {
+        status.innerText = `Mode: ${mode === 'ai' ? 'AI' : '2 Player'} - Player X's Turn`;
+      } else {
+        status.innerText = "Choose a mode to start";
+      }
+    }
+
+    createBoard();
+  </script>
+</body>
+</html>
